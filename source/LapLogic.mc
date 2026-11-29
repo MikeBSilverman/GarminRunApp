@@ -13,6 +13,7 @@ module LapLogic {
 
     const ROLLING_UNIT_LAP = 3;   // the rollingUnit setting's "Lap average"
     const FIN_SWAP_MS = 3000;     // band line 2 and FIN take turns this long
+    const LAP_MIN_MS = 10000;     // a lap this young has no pace yet ("--")
 
     // LAP pressed (or a workout step ended) on a run that is not in a
     // workout now: the hero splits into total | lap distance and the
@@ -32,6 +33,19 @@ module LapLogic {
             return RIGHT_LAP;
         }
         return lapStartMs > 0 && lapM < windowM ? RIGHT_LAP_AVG : RIGHT_ROLLING;
+    }
+
+    // Distance in the lap: GPS distance since the lap, scaled to the course's
+    // measure (`scale`, the run's course/GPS ratio). Never negative.
+    function lapMeters(gpsNow as Float, gpsAtLap as Float, scale as Float) as Float {
+        var m = (gpsNow - gpsAtLap) * scale;
+        return m > 0.0 ? m : 0.0;
+    }
+
+    // The lap's pace, or null in its first LAP_MIN_MS: a few seconds of
+    // distance is too little to divide by.
+    function secPerMeter(lapMs as Number, lapM as Float) as Float or Null {
+        return lapMs >= LAP_MIN_MS ? Fmt.secPerMeter(lapMs, lapM) : null;
     }
 
     // A right-hand pace that isn't ready yet shows the overall average,

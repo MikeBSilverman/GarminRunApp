@@ -101,20 +101,20 @@ seeds = {
     "lap": common + '''
         _target.setGoal(540.0, Fmt.M_PER_MI, 10.0);
         _target.evaluate(2.90, 162);
-        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0;
+        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0; _lapStartGps = _gpsDist - 1000.0;
 ''',
     "lapfin": common + '''
         _target.setGoal(540.0, Fmt.M_PER_MI, 10.0);
         _target.evaluate(2.90, 162);
-        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0;
+        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0; _lapStartGps = _gpsDist - 1000.0;
         _timerMs += 3000; _lastTimerMs = _timerMs;
 ''',
     "lapoff": common + '''
-        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0;
+        _lapStartMs = _timerMs - 280000; _lapStartDist = _tracker.courseDist - 1000.0; _lapStartGps = _gpsDist - 1000.0;
         _tracker.mode = CourseTracker.MODE_OFF;
 ''',
     "lapnogoal": common + '''
-        _lapStartMs = _timerMs - 900000; _lapStartDist = _tracker.courseDist - 1700.0;
+        _lapStartMs = _timerMs - 900000; _lapStartDist = _tracker.courseDist - 1700.0; _lapStartGps = _gpsDist - 1700.0;
 ''',
     "compact": common + '''
         _target.setGoal(540.0, Fmt.M_PER_MI, 10.0);

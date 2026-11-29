@@ -91,6 +91,7 @@ class CourseRunField extends WatchUi.DataField {
     // Lap pace
     hidden var _lapStartMs as Number = 0;
     hidden var _lapStartDist as Float = 0.0;
+    hidden var _lapStartGps as Float = 0.0;   // GPS distance at the lap: lap distance and pace
 
     // Split flash
     hidden var _lastSplitIdx as Number = 0;
@@ -182,6 +183,7 @@ class CourseRunField extends WatchUi.DataField {
         _stepStartDist = 0.0;
         _lapStartMs = 0;
         _lapStartDist = 0.0;
+        _lapStartGps = 0.0;
         _lastSplitIdx = 0;
         _splitUntilMs = 0;
         _gel.reset();
@@ -201,6 +203,7 @@ class CourseRunField extends WatchUi.DataField {
     function onTimerLap() as Void {
         _lapStartMs = _timerMs;
         _lapStartDist = _tracker.courseDist;
+        _lapStartGps = _gpsDist;
         _fit.onLap(_tracker.courseDist);
     }
 
@@ -382,6 +385,12 @@ class CourseRunField extends WatchUi.DataField {
         _gel.skipTo(_timerMs);
         _fit.onLap(_lapStartDist);
         _gpsDist = _tracker.lastGps();
+        // The lap's GPS mark isn't stored: place it so the lap keeps the
+        // course distance it had when saved.
+        _lapStartGps = _gpsDist - (cd - _lapStartDist) / gpsScale();
+        if (_lapStartGps < 0.0) {
+            _lapStartGps = 0.0;
+        }
         _buf.add(rs.timerMs, cd);
         _gpsBuf.add(rs.timerMs, _gpsDist);
         _lastSaveMs = rs.timerMs;
@@ -414,12 +423,26 @@ class CourseRunField extends WatchUi.DataField {
         if (v == null) {
             return null;
         }
-        var k = 1.0;
-        if (_gpsDist > RATIO_MIN_GPS_M && _tracker.mode == CourseTracker.MODE_COURSE) {
-            k = _tracker.courseDist / _gpsDist;
-            k = k < RATIO_MIN ? RATIO_MIN : (k > RATIO_MAX ? RATIO_MAX : k);
+        return v * gpsScale();
+    }
+
+    // The run's course/GPS ratio, clamped: turns a GPS distance or speed
+    // into the course's measure. 1 until there is enough GPS to trust it.
+    hidden function gpsScale() as Float {
+        if (_gpsDist <= RATIO_MIN_GPS_M || _tracker.mode != CourseTracker.MODE_COURSE) {
+            return 1.0;
         }
-        return v * k;
+        var k = _tracker.courseDist / _gpsDist;
+        return k < RATIO_MIN ? RATIO_MIN : (k > RATIO_MAX ? RATIO_MAX : k);
+    }
+
+    // Distance in this lap, in the course's measure but from GPS distance:
+    // course distance advances in uneven steps and leaps near a lapped
+    // course's start line, which a young lap's average magnifies (half
+    // marathon of 2026-11-26: LAP AVG read 11:23 then 7:56 a second later,
+    // 4:46 after a 100 m leap, at a steady 8:25).
+    hidden function lapMeters() as Float {
+        return LapLogic.lapMeters(_gpsDist, _lapStartGps, gpsScale());
     }
 
     hidden function checkSplit() as Void {
@@ -645,7 +668,7 @@ class CourseRunField extends WatchUi.DataField {
         dc.drawText(Layout.pct(w, Layout.ROW2_LEFT_X), y, Layout.splitHeroFont(h),
                     Fmt.dist(hero, _distUnit), Layout.VCENTER);
         dc.drawText(Layout.pct(w, Layout.ROW2_RIGHT_X), y, Layout.valueFont(h),
-                    Fmt.dist(_tracker.courseDist - _lapStartDist, _distUnit), Layout.VCENTER);
+                    Fmt.dist(lapMeters(), _distUnit), Layout.VCENTER);
     }
 
     // Under the hero: a split flash, a gel reminder, or mode + projected finish
@@ -697,8 +720,7 @@ class CourseRunField extends WatchUi.DataField {
         var rightLabel;
         var rightSpm = null;
         var rollM = rollingWindowM();
-        var mode = LapLogic.rightMode(workout, _rollingUnit, _lapStartMs,
-                                      _tracker.courseDist - _lapStartDist, rollM);
+        var mode = LapLogic.rightMode(workout, _rollingUnit, _lapStartMs, lapMeters(), rollM);
         if (mode == LapLogic.RIGHT_STEP) {
             leftLabel = "STEP AVG";
             leftSpm = Fmt.secPerMeter(_timerMs - _stepStartMs, _tracker.courseDist - _stepStartDist);
@@ -740,7 +762,7 @@ class CourseRunField extends WatchUi.DataField {
     }
 
     hidden function lapSecPerMeter() as Float or Null {
-        return Fmt.secPerMeter(_timerMs - _lapStartMs, _tracker.courseDist - _lapStartDist);
+        return LapLogic.secPerMeter(_timerMs - _lapStartMs, lapMeters());
     }
 
     hidden function paceText(spm as Float or Null) as String {

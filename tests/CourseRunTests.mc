@@ -877,6 +877,26 @@ module CourseRunTests {
         return true;
     }
 
+    // Lap distance comes from GPS distance scaled to the course, and the lap
+    // has no pace in its first 10 s.
+    (:test)
+    function lapDistanceAndPace(logger as Logger) as Boolean {
+        Test.assertEqual(LapLogic.lapMeters(5000.0, 4000.0, 1.0), 1000.0);
+        var m = LapLogic.lapMeters(5000.0, 4000.0, 0.99);
+        Test.assert(m > 989.9 && m < 990.1);
+        Test.assertEqual(LapLogic.lapMeters(4000.0, 4000.0, 1.0), 0.0);
+        Test.assertEqual(LapLogic.lapMeters(3990.0, 4000.0, 1.0), 0.0);   // never negative
+
+        Test.assert(LapLogic.secPerMeter(0, 0.0) == null);
+        Test.assert(LapLogic.secPerMeter(9999, 30.0) == null);            // too young
+        var p = LapLogic.secPerMeter(10000, 30.0);
+        Test.assert(p != null && (p as Float) > 0.333 && (p as Float) < 0.334);
+        Test.assert(LapLogic.secPerMeter(60000, 5.0) == null);            // standing still
+        p = LapLogic.secPerMeter(300000, 1000.0);
+        Test.assert(p != null && (p as Float) > 0.2999 && (p as Float) < 0.3001);
+        return true;
+    }
+
     // Band line 2 after a lap: FIN alone, both on one line when they fit,
     // else 3 s turns on timer time, starting with the band's own text.
     (:test)
