@@ -83,6 +83,7 @@ class CourseRunField extends WatchUi.DataField {
     // STEP AVG, LAST 30S and the step timer
     hidden var _stepStartMs as Number = 0;
     hidden var _stepStartDist as Float = 0.0;
+    hidden var _stepStartGps as Float = 0.0;  // GPS distance at the step: STEP AVG
 
     // Resume Later persistence
     hidden var _startSec as Number or Null = null;   // activity start, identifies it
@@ -181,6 +182,7 @@ class CourseRunField extends WatchUi.DataField {
         _running = false;
         _stepStartMs = 0;
         _stepStartDist = 0.0;
+        _stepStartGps = 0.0;
         _lapStartMs = 0;
         _lapStartDist = 0.0;
         _lapStartGps = 0.0;
@@ -225,6 +227,7 @@ class CourseRunField extends WatchUi.DataField {
     hidden function newStep() as Void {
         _stepStartMs = _timerMs;
         _stepStartDist = _tracker.courseDist;
+        _stepStartGps = _gpsDist;
         _target.clearStatus();
     }
 
@@ -385,12 +388,10 @@ class CourseRunField extends WatchUi.DataField {
         _gel.skipTo(_timerMs);
         _fit.onLap(_lapStartDist);
         _gpsDist = _tracker.lastGps();
-        // The lap's GPS mark isn't stored: place it so the lap keeps the
-        // course distance it had when saved.
-        _lapStartGps = _gpsDist - (cd - _lapStartDist) / gpsScale();
-        if (_lapStartGps < 0.0) {
-            _lapStartGps = 0.0;
-        }
+        // The lap's and step's GPS marks aren't stored: place them so each
+        // keeps the course distance it had when saved.
+        _lapStartGps = gpsMark(cd - _lapStartDist);
+        _stepStartGps = gpsMark(cd - _stepStartDist);
         _buf.add(rs.timerMs, cd);
         _gpsBuf.add(rs.timerMs, _gpsDist);
         _lastSaveMs = rs.timerMs;
@@ -443,6 +444,12 @@ class CourseRunField extends WatchUi.DataField {
     // 4:46 after a 100 m leap, at a steady 8:25).
     hidden function lapMeters() as Float {
         return LapLogic.lapMeters(_gpsDist, _lapStartGps, gpsScale());
+    }
+
+    // The GPS distance at which a lap or step now `courseM` long began.
+    hidden function gpsMark(courseM as Float) as Float {
+        var g = _gpsDist - courseM / gpsScale();
+        return g > 0.0 ? g : 0.0;
     }
 
     hidden function checkSplit() as Void {
@@ -723,7 +730,10 @@ class CourseRunField extends WatchUi.DataField {
         var mode = LapLogic.rightMode(workout, _rollingUnit, _lapStartMs, lapMeters(), rollM);
         if (mode == LapLogic.RIGHT_STEP) {
             leftLabel = "STEP AVG";
-            leftSpm = Fmt.secPerMeter(_timerMs - _stepStartMs, _tracker.courseDist - _stepStartDist);
+            // Like the lap's: GPS distance scaled to the course, not course
+            // distance, which is too uneven over a short rep.
+            leftSpm = LapLogic.secPerMeter(_timerMs - _stepStartMs,
+                                           LapLogic.lapMeters(_gpsDist, _stepStartGps, gpsScale()));
             rightLabel = "LAST " + (_smoothMs / 1000).toString() + "S";
             var sv = stepSpeed();
             rightSpm = sv != null ? 1.0 / sv : null;

@@ -29,6 +29,7 @@ common = '''
         _tracker.preview(21097.5);
         _tracker.update(0.0, 21097.5); _tracker.update(7900.0, 21097.5 - 7837.0);
         _timerMs = 2621000; _lastTimerMs = 2621000; _hr = 162; _running = true;
+        _gpsDist = 7900.0;
 '''
 seeds = {
     "prestart": '''
@@ -66,7 +67,7 @@ seeds = {
         _target.source = WorkoutTarget.SOURCE_WORKOUT; _target.hasWorkout = true; _target.stepLabel = "RUN";
         _target.stepMs = 420000; _stepStartMs = _timerMs - 200000; _stepStartDist = _tracker.courseDist - 640.0;
         for (var i = 1; i <= 60; i++) { _gpsBuf.add(_timerMs - 120000 + i * 2000, i * 6.0); }
-        _gpsDist = 360.0;
+        _gpsDist = 360.0; _stepStartGps = _gpsDist - 640.0;
         _hr = 152; _target.evaluate(3.0, 152); _target.evaluate(3.0, 152);
 ''',
     "gel": common + '''
